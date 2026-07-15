@@ -62,10 +62,10 @@ show_data = st.sidebar.button("Show Data", type="primary")
 if show_data or 'clicked' in st.session_state:
     st.session_state['clicked'] = True
     
-    # --- 🎯 गणना (Calculations using Unique UDISE) ---
+    # --- गणना (Calculations using Unique UDISE) ---
     total_schools = filtered_df['udise'].nunique()
     
-    # Assessed आणि Not Assessed शाळांची संख्या (UDISE वरून अचूक मॅचिंग)
+    # Assessed आणि Not Assessed शाळांची वर्गवारी
     filtered_df['is_assessed'] = filtered_df[['all reading assesed', 'all writing assesed', 'all numercy assesed', 'all 0peration assesed']].max(axis=1) > 0
     assessed_schools_count = filtered_df[filtered_df['is_assessed'] == True]['udise'].nunique()
     not_assessed_schools_count = filtered_df[filtered_df['is_assessed'] == False]['udise'].nunique()
@@ -166,7 +166,7 @@ if show_data or 'clicked' in st.session_state:
         </table>
     """
     
-    # कोष्टक माहिती
+    # कोष्टक माहिती (७ वर्गांचे मुख्य कोष्टक)
     classes_info = [
         ('इयत्ता दुसरी (Class 2)', 'class 2 Total Student', 'Class 2 reading assesed', 'Class 2 reading nipun', 'Class 2 writing assesed', 'Class 2 writing nipun', 'Class 2 numercy assesed', 'Class 2 numercy nipun', 'Class 2 0peration assesed', 'Class 2 operation nipun', 'Class 2 all nipun', 'मार्च २०२६ (इ. २ री)', 'जुलै २०२६ (इ. ३ री)'),
         ('इयत्ता तिसरी (Class 3)', 'class 3 Total Student', 'Class 3 reading assesed', 'Class 3 reading nipun', 'Class 3 writing assesed', 'Class 3 writing nipun', 'Class 3 numercy assesed', 'Class 3 numercy nipun', 'Class 3 0peration assesed', 'Class 3 operation nipun', 'Class 3 all nipun', 'मार्च २०२६ (इ. ३ री)', 'जुलै २०२६ (इ. ४ थी)'),
@@ -316,83 +316,50 @@ if show_data or 'clicked' in st.session_state:
     </table>
     """
 
-    # --- 🎯 नियम: लॉजिकनुसार पहिला अहवाल ऑटो-बदल (Clusterwise OR Schoolwise) ---
-    if selected_cluster == "सर्व (All)":
-        report_title = "📊 Cluster Wise Report (According All NIPUN Percentage)"
-        grouped_cluster = filtered_df.groupby(['block', 'cluster']).agg({
-            'all all nipun': 'sum',
-            'all Total Student': 'sum'
-        }).reset_index()
-        grouped_cluster['all all nipun percentage'] = (grouped_cluster['all all nipun'] / grouped_cluster['all Total Student'] * 100).fillna(0)
-        grouped_cluster = grouped_cluster.sort_values(by='all all nipun percentage', ascending=False).reset_index(drop=True)
-        
+    # --- 🎯 सुधारित नवीन नियम: School Wise Report (फक्त परीक्षा झालेल्या शाळांची यादी) ---
+    # ज्या शाळांमध्ये खरोखर परीक्षा झाली आहे (is_assessed == True) त्यांचीच यादी उतरत्या क्रमाने लावणे
+    school_wise_df = filtered_df[filtered_df['is_assessed'] == True].copy()
+    school_wise_df = school_wise_df.sort_values(by='all all nipun percentage', ascending=False).reset_index(drop=True)
+    
+    report_title = f"📊 School Wise Report (According All NIPUN Percentage) - एकूण शाळा: {len(school_wise_df)}"
+    
+    html_content += f"""
+    <br><hr style="border-top: 2px dashed #cbd5e1;"><br>
+    <h3 style="color: #1e3a8a; text-align: center;">{report_title}</h3>
+    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; border: 1px solid #cbd5e1;">
+        <thead>
+            <tr style="background-color: #1e3a8a; color: white; font-weight: bold;">
+                <th style="padding: 8px; border: 1px solid #cbd5e1;">Sr.No.</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1;">Block</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1;">Cluster</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1;">UDISE Code</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1;">School Name</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">All NIPUN Percentage</th>
+                <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">Rank</th>
+            </tr>
+        </thead>
+        <tbody>
+    """
+    for idx, row in school_wise_df.iterrows():
         html_content += f"""
-        <br><hr style="border-top: 2px dashed #cbd5e1;"><br>
-        <h3 style="color: #1e3a8a; text-align: center;">{report_title}</h3>
-        <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; border: 1px solid #cbd5e1;">
-            <thead>
-                <tr style="background-color: #1e3a8a; color: white; font-weight: bold;">
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Sr.No.</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Block</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Cluster Name</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">All NIPUN Percentage</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">Rank</th>
-                </tr>
-            </thead>
-            <tbody>
+            <tr>
+                <td style="padding: 6px; border: 1px solid #cbd5e1;">{idx + 1}</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['block']}</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['cluster']}</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['udise']}</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['school']}</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: #1e3a8a;">{row['all all nipun percentage']:.2f}%</td>
+                <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold;">#{idx + 1}</td>
+            </tr>
         """
-        for idx, row in grouped_cluster.iterrows():
-            html_content += f"""
-                <tr>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{idx + 1}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['block']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['cluster']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: #1e3a8a;">{row['all all nipun percentage']:.2f}%</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold;">#{idx + 1}</td>
-                </tr>
-            """
-    else:
-        report_title = f"🏫 School Wise Report for Cluster: {selected_cluster} (According All NIPUN Percentage)"
-        school_wise_df = filtered_df.copy()
-        school_wise_df = school_wise_df.sort_values(by='all all nipun percentage', ascending=False).reset_index(drop=True)
-        
-        html_content += f"""
-        <br><hr style="border-top: 2px dashed #cbd5e1;"><br>
-        <h3 style="color: #1e3a8a; text-align: center;">{report_title}</h3>
-        <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; border: 1px solid #cbd5e1;">
-            <thead>
-                <tr style="background-color: #1e3a8a; color: white; font-weight: bold;">
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Sr.No.</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Block</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">Cluster</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">UDISE Code</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1;">School Name</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">All NIPUN Percentage</th>
-                    <th style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">Rank</th>
-                </tr>
-            </thead>
-            <tbody>
-        """
-        for idx, row in school_wise_df.iterrows():
-            html_content += f"""
-                <tr>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{idx + 1}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['block']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['cluster']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['udise']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1;">{row['school']}</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold; color: #1e3a8a;">{row['all all nipun percentage']:.2f}%</td>
-                    <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold;">#{idx + 1}</td>
-                </tr>
-            """
     html_content += "</tbody></table>"
 
-    # --- नॉट असेस्ड शाळांची यादी ---
+    # --- 🎯 टेबल २: Not Assessed School List (परीक्षा न झालेल्या शाळांची यादी - तंतोतंत १४९ शाळा) ---
     not_assessed_df = filtered_df[~filtered_df['is_assessed'] & (filtered_df['all Total Student'] > 0)].reset_index(drop=True)
     
-    html_content += """
+    html_content += f"""
     <br><hr style="border-top: 2px dashed #cbd5e1;"><br>
-    <h3 style="color: #b91c1c; text-align: center;">⚠️ Not Assessed School List (एकही विद्यार्थ्याची परीक्षा न घेतलेल्या शाळा)</h3>
+    <h3 style="color: #b91c1c; text-align: center;">⚠️ Not Assessed School List (परीक्षा न झालेल्या शाळा) - एकूण शाळा: {len(not_assessed_df)}</h3>
     <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; border: 1px solid #cbd5e1;">
         <thead>
             <tr style="background-color: #b91c1c; color: white; font-weight: bold;">
@@ -433,7 +400,8 @@ if show_data or 'clicked' in st.session_state:
     html_content += "</tbody></table>"
     html_content += "</div>"
     
-    components.html(html_content, height=2200, scrolling=True)
+    # 🎯 रिपोर्ट स्क्रोलिंगसाठी पुरेसी उंची दिली आहे
+    components.html(html_content, height=2500, scrolling=True)
     
     st.sidebar.download_button(
         label="📥 Export to HTML / Print Report",
